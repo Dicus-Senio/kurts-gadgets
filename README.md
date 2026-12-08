@@ -55,25 +55,21 @@ The exe isn't code-signed yet, so Windows SmartScreen may warn about a downloade
 
 ## Build
 
-You need Rust (stable) and [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases).
-No Visual Studio is needed.
+You need [rustup](https://rustup.rs/) and [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases).
+No Visual Studio is needed. `rust-toolchain.toml` picks Rust's LLVM-based Windows toolchain
+(`stable-x86_64-pc-windows-gnullvm`) for this folder, and rustup installs it on the first
+build. Your default toolchain stays as it is for everything else.
 
-1. Add the Rust target:
-
-   ```powershell
-   rustup target add x86_64-pc-windows-gnullvm
-   ```
-
-2. Download llvm-mingw's `ucrt-x86_64` zip and unpack it anywhere.
-3. Copy `.cargo\config.toml.example` to `.cargo\config.toml` and change its two paths to that
+1. Download llvm-mingw's `ucrt-x86_64` zip and unpack it anywhere.
+2. Copy `.cargo\config.toml.example` to `.cargo\config.toml` and change its two paths to that
    folder.
-4. Build:
+3. Build:
 
    ```powershell
    cargo build --release
    ```
 
-   The exe is `target\x86_64-pc-windows-gnullvm\release\kurtsgadgets.exe`.
+   The exe is `target\release\kurtsgadgets.exe`.
 
 Handy switches for testing: `--gadgets=clock,calendar,weather,drives,cpu,network,top`
 (show only those panels), `--scale=150` (override the scale) and `--render=hw` (draw on

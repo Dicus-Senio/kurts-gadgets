@@ -4,11 +4,11 @@
 # llvm-mingw doesn't need to be on PATH: it is named by its full path here.
 # The paths are in single quotes (TOML literal strings), so backslashes stay as typed.
 #
+# The Rust toolchain (gnullvm) is picked by rust-toolchain.toml; this file only says where
+# llvm-mingw is.
+#
 # Build with:   cargo build --release
-# Output:       target\x86_64-pc-windows-gnullvm\release\kurtsgadgets.exe
-
-[build]
-target = "x86_64-pc-windows-gnullvm"
+# Output:       target\release\kurtsgadgets.exe
 
 [target.x86_64-pc-windows-gnullvm]
 linker = 'C:\llvm-mingw\bin\x86_64-w64-mingw32-clang.exe'

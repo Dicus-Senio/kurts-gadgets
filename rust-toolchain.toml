@@ -1,0 +1,7 @@
+# This project builds with Rust's LLVM-based Windows toolchain (gnullvm). Making it the
+# project's own toolchain means a plain `cargo build --release` writes to target\release\,
+# like any Rust project. rustup reads this file, uses that toolchain here (installing it
+# if needed) and leaves your default toolchain alone everywhere else.
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnullvm"
+profile = "minimal"
