@@ -38,10 +38,9 @@ pub(crate) fn context_menu(hwnd: HWND) {
         let loc = weather::location();
         let zip_label = wide(&format!("Weather location: {}, {} {}\u{2026}", loc.city, loc.state, loc.zip));
         // Version at the top, greyed out (Kurt, 2026-11-21: "let's start putting a version
-        // number there"). From Cargo.toml's version, shown as major.minor: "1.1".
-        let mut parts = env!("CARGO_PKG_VERSION").split('.');
-        let ver = format!("{}.{}", parts.next().unwrap_or("0"), parts.next().unwrap_or("0"));
-        let title = wide(&format!("Kurts Gadgets {ver}"));
+        // number there"). The full version from Cargo.toml, e.g. "1.4.2" (1.4.2, 2026-12-08:
+        // it used to show only major.minor, so 1.4.0 and 1.4.1 both read "1.4").
+        let title = wide(&format!("Kurts Gadgets {}", env!("CARGO_PKG_VERSION")));
         let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, PCWSTR(title.as_ptr()));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         // Gadgets submenu: a tick per panel that's on. The last one left can't be turned off.
