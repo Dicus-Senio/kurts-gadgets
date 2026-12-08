@@ -15,6 +15,8 @@ Writes, next to this script:
       PNG entry at 256 px, the layout Windows' own icons use)
   concepts.png   preview sheet
 and into _work\ : per-size PNGs plus 1x and 8x check sheets.
+All of these are git-ignored. The app's icon is kurtsgadgets.ico: concept C (picked
+2026-12-08). To change it, copy another kurtsgadgets_<X>.ico over kurtsgadgets.ico.
 
 Coordinates below are in TARGET pixels: (0,0) is the top-left corner of the
 icon, pixel k spans k..k+1, y grows down. Angles are degrees clockwise from

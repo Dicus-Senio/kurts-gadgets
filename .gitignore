@@ -7,3 +7,9 @@
 
 # Per-size icon check images made while designing the icon; not needed to build.
 /res/icon/_work/
+
+# What res/icon/render_icon.py writes when re-run: the three concepts and their preview
+# sheet. The app's icon is res/icon/kurtsgadgets.ico (concept C, copied from
+# kurtsgadgets_C.ico); the concepts aren't kept in the repo.
+/res/icon/kurtsgadgets_*.ico
+/res/icon/concepts.png
