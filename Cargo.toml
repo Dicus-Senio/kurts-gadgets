@@ -1,0 +1,61 @@
+[package]
+name = "kurtsgadgets"
+version = "1.4.1"
+edition = "2024"
+description = "Kurts Gadgets: a tiny docked gauge strip that replaces 8GadgetPack"
+
+[dependencies]
+# Microsoft's Windows bindings. 0.101 (Nov 2026) links through "raw-dylib", which needs
+# llvm-mingw's tools (installed 2026-12-05; see .cargo/config.toml.example and README.md). It was
+# pinned to 0.58 until then because the bare Rust GNU toolchain couldn't build newer versions.
+windows = { version = "0.101", features = [
+    "Wdk_System_SystemInformation",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Vector2 (points for Direct2D). Split out of `windows` into its own crate; same version.
+windows-numerics = "0.101"
+# JSON parser for the weather service's replies. Pure Rust; pulls in no Windows crates.
+serde_json = "1"
+
+# Small, standalone exe (same settings proven by the toolchain test, 2026-11-20).
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

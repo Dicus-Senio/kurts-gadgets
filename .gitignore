@@ -1,0 +1,9 @@
+# Build output (cargo rebuilds it).
+/target/
+
+# Machine-specific build paths. Copy .cargo/config.toml.example to
+# .cargo/config.toml and point it at your own llvm-mingw folder.
+/.cargo/config.toml
+
+# Per-size icon check images made while designing the icon; not needed to build.
+/res/icon/_work/

@@ -1,0 +1,18 @@
+# Build settings. Copy this file to .cargo/config.toml (ignored by git, because the
+# paths are machine-specific) and change BOTH paths to where you unpacked llvm-mingw
+# (https://github.com/mstorsjo/llvm-mingw/releases, the "ucrt-x86_64" zip).
+# llvm-mingw doesn't need to be on PATH: it is named by its full path here.
+# The paths are in single quotes (TOML literal strings), so backslashes stay as typed.
+#
+# Build with:   cargo build --release
+# Output:       target\x86_64-pc-windows-gnullvm\release\kurtsgadgets.exe
+
+[build]
+target = "x86_64-pc-windows-gnullvm"
+
+[target.x86_64-pc-windows-gnullvm]
+linker = 'C:\llvm-mingw\bin\x86_64-w64-mingw32-clang.exe'
+
+[env]
+# build.rs runs this llvm-mingw's windres for the icon, manifest and version info.
+KG_LLVM_MINGW = 'C:\llvm-mingw'

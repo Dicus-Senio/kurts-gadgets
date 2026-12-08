@@ -1,0 +1,5 @@
+# Keep LF line endings on every machine, whatever core.autocrlf says,
+# so a file is byte-identical everywhere it is cloned.
+* text=auto eol=lf
+*.png binary
+*.ico binary
