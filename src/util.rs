@@ -1,7 +1,8 @@
 //! Small helpers: wide strings, local time, calendar maths, number formatting, the log file.
 
-use windows::Win32::Foundation::SYSTEMTIME;
+use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime};
 
 /// UTF-16 with a trailing NUL, for Win32 string parameters.
 pub fn wide(s: &str) -> Vec<u16> {
@@ -25,6 +26,43 @@ pub fn days_in_month(y: i32, m: u32) -> u32 {
         4 | 6 | 9 | 11 => 30,
         _ if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
         _ => 28,
+    }
+}
+
+/// An ISO 8601 time from a web service ("2026-12-11T19:05:00+00:00", "...Z", fractions
+/// allowed) as local time on this PC, daylight saving handled by Windows. None if unreadable.
+pub fn iso_to_local(s: &str) -> Option<SYSTEMTIME> {
+    let num = |a: usize, b: usize| s.get(a..b)?.parse::<u16>().ok();
+    let wall = SYSTEMTIME {
+        wYear: num(0, 4)?,
+        wMonth: num(5, 7)?,
+        wDay: num(8, 10)?,
+        wHour: num(11, 13)?,
+        wMinute: num(14, 16)?,
+        wSecond: num(17, 19)?,
+        ..Default::default()
+    };
+    // The offset follows the seconds (and any fraction): "Z", "+00:00" or "-08:00".
+    let rest = s.get(19..)?.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    let off_min: i64 = match rest.chars().next()? {
+        'Z' => 0,
+        sign @ ('+' | '-') => {
+            let v = rest.get(1..3)?.parse::<i64>().ok()? * 60 + rest.get(4..6)?.parse::<i64>().ok()?;
+            if sign == '-' { -v } else { v }
+        }
+        _ => return None,
+    };
+    unsafe {
+        let mut ft = FILETIME::default();
+        SystemTimeToFileTime(&wall, &mut ft).ok()?;
+        // FILETIME counts 100 ns steps; take the offset off to get UTC.
+        let t = (((ft.dwHighDateTime as u64) << 32) | ft.dwLowDateTime as u64) as i64 - off_min * 60 * 10_000_000;
+        let ft = FILETIME { dwLowDateTime: t as u32, dwHighDateTime: (t >> 32) as u32 };
+        let mut utc = SYSTEMTIME::default();
+        FileTimeToSystemTime(&ft, &mut utc).ok()?;
+        let mut local = SYSTEMTIME::default();
+        SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
+        Some(local)
     }
 }
 

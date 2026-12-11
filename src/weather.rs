@@ -12,7 +12,7 @@ use crate::gfx::Pt;
 
 use crate::gadgets::{Action, Gadget};
 use crate::gfx::{Align, CYAN, DIM, F, FAINT, GOLD, GREEN, Gfx, LINE, PANEL, TEXT, rr};
-use crate::util::{day_of_week, log, now, time_12h};
+use crate::util::{day_of_week, iso_to_local, log, now, time_12h};
 
 // ---------------------------------------------------------------------------
 // Location (a setting): ZIP, city, state, coordinates.
@@ -117,6 +117,9 @@ pub struct Day {
     pub hi: Option<i64>,
     pub lo: Option<i64>,
     pub icon: Icon,
+    /// Chance of rain for the daytime period, in % (NWS `probabilityOfPrecipitation`).
+    /// Shown under each day (2026-12-11, Kurt: "Add the rain % under each day").
+    pub rain: Option<i64>,
 }
 
 #[derive(Clone)]
@@ -125,6 +128,8 @@ pub struct Weather {
     pub text: String,
     pub icon: Icon,
     pub days: Vec<Day>,
+    /// When the shown temperature was measured at the station (local time), or when the
+    /// strip fetched if the forecast's temperature had to stand in (2026-12-11).
     pub updated: String,
     /// The next forecast periods as written by NWS: (name, short forecast, temperature).
     /// Shown when hovering the Weather panel (2026-11-21).
@@ -161,9 +166,10 @@ pub fn start_thread() {
             let wait = match &r {
                 Ok(w) => {
                     log(&format!(
-                        "weather ok: {:?} F, '{}', {} days",
+                        "weather ok: {:?} F, '{}', reading {}, {} days",
                         w.temp_f.map(|t| t.round()),
                         w.text,
+                        w.updated,
                         w.days.len()
                     ));
                     20 * 60
@@ -226,19 +232,26 @@ pub fn fetch() -> Result<Weather, String> {
     let is_day = first["isDaytime"].as_bool().unwrap_or(true);
 
     // Current conditions from the nearest station (it can lag or omit the temperature).
-    let (mut temp_f, mut text) = (None, String::new());
+    // `read_at` = when the station measured it (2026-12-11, Kurt: show "the real latest
+    // update"; the header used to show when the strip fetched, which hid readings ~1 h old).
+    let (mut temp_f, mut text, mut read_at) = (None, String::new(), None);
     if let Ok(obs) = api(&format!("/stations/{station}/observations/latest")) {
         let p = &obs["properties"];
         temp_f = p["temperature"]["value"].as_f64().map(|c| c * 9.0 / 5.0 + 32.0);
         text = p["textDescription"].as_str().unwrap_or("").to_string();
+        read_at = p["timestamp"].as_str().and_then(iso_to_local);
     }
     if temp_f.is_none() {
         temp_f = first["temperature"].as_f64(); // forecast periods are already in F
+        read_at = None; // a forecast figure has no reading time: show the fetch time
     }
     if text.is_empty() {
         text = first["shortForecast"].as_str().unwrap_or("").to_string();
     }
-    let icon = classify(&text, is_day);
+    // The picture follows the forecast's first period, not the station's words, so it
+    // always matches the Today column (2026-12-11, Kurt: "these two icons should always
+    // match"; he picked the forecast). After ~6 PM the first period is tonight's.
+    let icon = classify(first["shortForecast"].as_str().unwrap_or(""), is_day);
 
     // Next three days: each daytime period's high, with the night after it as the low.
     let today = now();
@@ -259,6 +272,7 @@ pub fn fetch() -> Result<Weather, String> {
             hi: p["temperature"].as_i64(),
             lo,
             icon: classify(p["shortForecast"].as_str().unwrap_or(""), true),
+            rain: p["probabilityOfPrecipitation"]["value"].as_f64().map(|v| v.round() as i64),
         });
     }
     let written = periods
@@ -272,7 +286,8 @@ pub fn fetch() -> Result<Weather, String> {
             )
         })
         .collect();
-    Ok(Weather { temp_f, text, icon, days, updated: time_12h(&now()), periods: written })
+    let updated = time_12h(&read_at.unwrap_or_else(now));
+    Ok(Weather { temp_f, text, icon, days, updated, periods: written })
 }
 
 /// "Today", or "Sat" from an ISO start time like 2026-11-21T06:00:00-08:00.
@@ -300,7 +315,10 @@ pub fn classify(t: &str, day: bool) -> Icon {
     } else if has(&["snow", "flurr", "sleet", "ice", "wintry"]) {
         Icon::Snow
     } else if has(&["rain", "shower", "drizzle"]) {
-        Icon::Rain
+        // "Slight Chance Light Rain" (~20%) shows a plain cloud, not rain (2026-12-11,
+        // Kurt: "if you see slight with rain then only show cloud"). The rain % under
+        // each day still tells the odds.
+        if has(&["slight"]) { Icon::Cloud } else { Icon::Rain }
     } else if has(&["fog", "haze", "smoke", "mist"]) {
         Icon::Fog
     } else if has(&["partly", "mostly sunny", "mostly clear", "few clouds"]) {
@@ -338,6 +356,18 @@ fn cloud(g: &Gfx, cx: f32, cy: f32, u: f32) {
     g.circle(cx + u * 0.03, cy - u * 0.07, u * 0.21, DIM);
     g.circle(cx + u * 0.22, cy + u * 0.06, u * 0.14, DIM);
     g.rrect_f(cx - u * 0.34, cy + u * 0.02, u * 0.70, u * 0.19, u * 0.09, DIM);
+}
+
+/// A small raindrop centred on (cx, mid): round bottom of radius r, pointed top.
+fn rain_drop(g: &Gfx, cx: f32, mid: f32, r: f32) {
+    let (top, cy) = (mid - r * 1.7, mid + r * 0.7); // tip, and the circle's centre
+    g.circle(cx, cy, r, CYAN);
+    let pts = [
+        Pt { x: cx, y: top },
+        Pt { x: cx - r * 0.92, y: cy - r * 0.40 },
+        Pt { x: cx + r * 0.92, y: cy - r * 0.40 },
+    ];
+    g.polygon(&pts, CYAN, 255);
 }
 
 pub fn draw_icon(g: &Gfx, icon: Icon, x: f32, y: f32, size: f32) {
@@ -399,6 +429,7 @@ pub fn draw_icon(g: &Gfx, icon: Icon, x: f32, y: f32, size: f32) {
 const FC_LABEL: i32 = 12; // day name, 11 px font
 const FC_ICON: i32 = 26;
 const FC_NUMS: i32 = 12; // high/low, 11 px font
+const FC_RAIN: i32 = 12; // rain chance, 10 px font + drop (2026-12-11)
 /// How far the three day columns reach into the panel's side padding, each side.
 const FC_SPREAD: i32 = 4;
 
@@ -445,7 +476,8 @@ impl Gadget for WeatherG {
         // Header, temperature row (conditions beside it), separator gap, forecast.
         // 2026-11-21: the conditions line moved up beside the temperature (Kurt) and its
         // 12 px went into a bigger forecast; the panel is 3 px shorter than before (99).
-        14 + 28 + 4 + FC_LABEL + FC_ICON + FC_NUMS
+        // 2026-12-11: + the rain % row under each day.
+        14 + 28 + 4 + FC_LABEL + FC_ICON + FC_NUMS + FC_RAIN
     }
 
     fn tick(&mut self, _now: &SYSTEMTIME, _sec: u64) -> bool {
@@ -541,6 +573,19 @@ impl Gadget for WeatherG {
             };
             let ny = y + g.s(FC_LABEL + FC_ICON);
             g.text(&hl, rr(cx0, ny, cx1, ny + g.s(FC_NUMS)), F::Num, TEXT, Align::Center);
+            // Rain chance: a small cyan drop + "20%", centred as one group.
+            if let Some(p) = d.rain {
+                let pct = format!("{p}%");
+                let ry = ny + g.s(FC_NUMS);
+                let r = g.sf(2.6); // drop's round bottom
+                let drop_w = (r * 2.0).ceil() as i32;
+                let gap = g.s(2);
+                let tw = g.text_w(&pct, F::NumSmall);
+                let gx = (cx0 + cx1 - (drop_w + gap + tw)) / 2;
+                let mid = ry as f32 + g.sf(FC_RAIN as f32) / 2.0;
+                rain_drop(g, gx as f32 + r, mid, r);
+                g.text(&pct, rr(gx + drop_w + gap, ry, cx1, ry + g.s(FC_RAIN)), F::NumSmall, CYAN, Align::Left);
+            }
         }
     }
 
